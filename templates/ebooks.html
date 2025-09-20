@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的电子书 - 中山大学刷题平台</title>
+    <!-- 外部CDN资源 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- 自定义Tailwind配置 -->
+    <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}" type="image/png">
+    <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.png') }}" type="image/png">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'sysu-blue': '#045525',        // 校色主蓝
+                        'sysu-lightBlue': '#e6f7ff',   // 浅蓝辅助色
+                        'sysu-darkBlue': '#03441D',    // 深蓝
+                        'sysu-gray': '#F7F9FC',        // 浅灰背景色
+                        'sysu-green': '#045525',       // 校色主绿
+                        'sysu-yellow': '#faad14',      // 校色主黄
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'card': '0 4px 20px rgba(0, 0, 0, 0.05)',
+                        'card-hover': '0 8px 30px rgba(0, 0, 0, 0.1)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .btn-sysu {
+                @apply bg-sysu-blue text-white px-4 py-2 rounded-lg hover:bg-sysu-darkBlue transition-colors;
+            }
+            .btn-outline {
+                @apply border border-gray-300 bg-white text-gray-700 px-4 py-2 rounded-lg hover:border-sysu-blue hover:text-sysu-blue transition-colors;
+            }
+            .card-hover {
+                @apply hover:shadow-card-hover transition-shadow duration-300 transform hover:-translate-y-1;
+            }
+            .section-title {
+                @apply text-2xl font-bold text-gray-800 mb-6 relative after:absolute after:bottom-0 after:left-0 after:h-1 after:w-12 after:bg-sysu-blue;
+            }
+            .resource-tag {
+                @apply inline-block px-2 py-1 text-xs rounded-full mr-2 mb-2;
+            }
+            .progress-bar {
+                @apply h-2 bg-gray-200 rounded-full overflow-hidden;
+            }
+            .progress-value {
+                @apply h-full bg-sysu-blue rounded-full transition-all duration-500;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 opacity-0" id="body">
+    <!-- 顶部导航栏 -->
+    <header class="sticky top-0 z-50 bg-white border-b border-gray-200 transition-all duration-300 shadow-sm transform translate-y-[-20px] opacity-0" id="header">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <!-- 校徽+平台名称 -->
+                <div class="flex items-center">
+                    <div class="w-10 h-10 bg-sysu-blue text-white rounded-lg flex items-center justify-center mr-3 shadow-sm">
+                        <i class="fa fa-graduation-cap text-xl"></i>
+                    </div>
+                    <h1 class="text-lg font-bold text-sysu-blue">中山大学刷题平台</h1>
+                </div>
+
+                <!-- 核心导航（桌面端） -->
+                <nav class="hidden md:flex space-x-6">
+                    <a href="/" class="text-gray-600 hover:text-sysu-blue py-5 transition-colors">首页</a>
+                    <a href="/questions" class="text-gray-600 hover:text-sysu-blue py-5 transition-colors">题库</a>
+                    <a href="/contests" class="text-gray-600 hover:text-sysu-blue py-5 transition-colors">竞赛</a>
+                    <a href="/ranking" class="text-gray-600 hover:text-sysu-blue py-5 transition-colors">排行榜</a>
+                    <a href="/resources" class="text-sysu-blue font-medium border-b-2 border-sysu-blue py-5">学习资源</a>
+                </nav>
+
+                <!-- 用户功能区 -->
+                <div class="flex items-center space-x-4">
+                    <!-- 搜索框 -->
+                    <div class="relative hidden sm:block">
+                        <input type="text" placeholder="搜索电子书"
+                               class="pl-8 pr-3 py-2 rounded-lg border border-gray-300 focus:border-sysu-blue focus:outline-none text-sm w-40 lg:w-56">
+                        <i class="fa fa-search absolute left-3 top-2.5 text-gray-400 text-sm"></i>
+                    </div>
+
+                    <!-- 用户区域容器 -->
+                    <div class="flex items-center space-x-4" id="user-area-container">
+                        <!-- 加载状态 -->
+                        <div class="flex items-center" id="loading-indicator">
+                            <div class="w-6 h-6 border-2 border-gray-300 border-t-sysu-blue rounded-full animate-spin"></div>
+                        </div>
+                    </div>
+
+                    <!-- 移动端菜单按钮 -->
+                    <button class="md:hidden p-2 text-gray-600 hover:text-sysu-blue" id="mobile-menu-btn">
+                        <i class="fa fa-bars text-lg"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 移动端导航（默认隐藏） -->
+        <div class="md:hidden hidden pb-4" id="mobile-menu">
+            <div class="flex items-center relative mb-4 mx-2">
+                <input type="text" placeholder="搜索电子书"
+                       class="w-full pl-8 pr-3 py-2 rounded-lg border border-gray-300 focus:border-sysu-blue focus:outline-none text-sm">
+                <i class="fa fa-search absolute left-3 top-2.5 text-gray-400 text-sm"></i>
+            </div>
+            <nav class="flex flex-col space-y-2 mx-2">
+                <a href="/" class="text-gray-600 px-2 py-2 hover:bg-sysu-lightBlue rounded">首页</a>
+                <a href="/questions" class="text-gray-600 px-2 py-2 hover:bg-sysu-lightBlue rounded">题库</a>
+                <a href="/contests" class="text-gray-600 px-2 py-2 hover:bg-sysu-lightBlue rounded">竞赛</a>
+                <a href="/ranking" class="text-gray-600 px-2 py-2 hover:bg-sysu-lightBlue rounded">排行榜</a>
+                <a href="/resources" class="text-sysu-blue px-2 py-2 bg-sysu-lightBlue rounded font-medium">学习资源</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-8">
+        <!-- 面包屑导航 -->
+        <div class="text-sm text-gray-500 mb-6 opacity-0 transform translate-y-[20px]" data-animation="true" data-delay="100">
+            <a href="/" class="hover:text-sysu-blue">首页</a>
+            <span class="mx-2"><i class="fa fa-angle-right"></i></span>
+            <a href="/resources" class="hover:text-sysu-blue">学习资源</a>
+            <span class="mx-2"><i class="fa fa-angle-right"></i></span>
+            <span class="text-gray-700">我的电子书</span>
+        </div>
+
+        <!-- 页面标题与控制区 -->
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4 opacity-0 transform translate-y-[20px]" data-animation="true" data-delay="200">
+            <div>
+                <h2 class="text-[clamp(1.5rem,3vw,2rem)] font-bold text-gray-800">我的电子书</h2>
+                <p class="text-gray-500 mt-1">已收藏和正在阅读的电子书籍</p>
+            </div>
+
+            <div class="flex flex-wrap gap-3 w-full sm:w-auto">
+                <div class="relative">
+                    <select class="appearance-none bg-white border border-gray-300 rounded-lg pl-3 pr-10 py-2 focus:outline-none focus:border-sysu-blue text-sm">
+                        <option>全部分类</option>
+                        <option>算法与数据结构</option>
+                        <option>编程语言</option>
+                        <option>计算机基础</option>
+                        <option>人工智能</option>
+                    </select>
+                    <i class="fa fa-chevron-down absolute right-3 top-2.5 text-gray-400 text-xs pointer-events-none"></i>
+                </div>
+                <div class="relative">
+                    <select class="appearance-none bg-white border border-gray-300 rounded-lg pl-3 pr-10 py-2 focus:outline-none focus:border-sysu-blue text-sm">
+                        <option>全部状态</option>
+                        <option>阅读中</option>
+                        <option>已读完</option>
+                        <option>未开始</option>
+                    </select>
+                    <i class="fa fa-chevron-down absolute right-3 top-2.5 text-gray-400 text-xs pointer-events-none"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- 电子书统计卡片 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-10">
+            <div class="bg-white rounded-xl p-5 shadow-card opacity-0 transform translate-y-[20px]" data-animation="true" data-delay="300">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-500 text-sm">总藏书量</p>
+                        <h3 class="text-2xl font-bold text-gray-800 mt-1">24</h3>
+                    </div>
+                    <div class="w-10 h-10 bg-sysu-blue/10 text-sysu-blue rounded-full flex items-center justify-center">
+                        <i class="fa fa-book"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl p-5 shadow-card opacity-0 transform translate-y-[20px]" data-animation="true" data-delay="400">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-500 text-sm">阅读中</p>
+                        <h3 class="text-2xl font-bold text-gray-800 mt-1">6</h3>
+                    </div>
+                    <div class="w-10 h-10 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center">
+                        <i class="fa fa-bookmark-o"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl p-5 shadow-card opacity-0 transform translate-y-[20px]" data-animation="true" data-delay="500">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-500 text-sm">已读完</p>
+                        <h3 class="text-2xl font-bold text-gray-800 mt-1">12</h3>
+                    </div>
+                    <div class="w-10 h-10 bg-green-100 text-green-600 rounded-full flex items-center justify-center">
+                        <i class="fa fa-check-circle"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 正在阅读的电子书 -->
+        <section class="mb-16">
+            <h3 class="section-title opacity-0 transform translate-y-[20px]" data-animation="true" data-delay="300">正在阅读</h3>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                <!-- 电子书卡片1 -->
+                <div class="bg-white rounded-xl overflow-hidden shadow-card card-hover opacity-0 transform translate-y-[20px]" data-animation="true" data-delay="400">
+                    <div class="relative h-64">
+                        <img src="https://picsum.photos/id/100/400/600" alt="算法导论" class="w-full h-full object-cover">
+                        <span class="absolute top-3 left-3 resource-tag bg-blue-500 text-white">阅读中</span>
+                    </div>
+                    <div class="p-5">
+                        <div class="flex flex-wrap gap-2 mb-3">
+                            <span class="resource-tag bg-sysu-blue text-white">算法</span>
+                            <span class="resource-tag bg-gray-200 text-gray-700">计算机科学</span>
+                        </div>
+                        <h3 class="font-bold text-gray-800 mb-2">算法导论（原书第3版）</h3>
+                        <p class="text-gray-600 text-sm mb-2">
+                            托马斯·H·科曼 等
+                        </p>
+                        <div class="mb-3">
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-gray-600">阅读进度</span>
+                                <span class="text-gray-600">45%</span>
+                            </div>
+                            <div class="progress-bar h-1.5">
+                                <div class="progress-value" style="width: 45%"></div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs text-gray-500">上次阅读：昨天</span>
+                            <button class="btn-sysu text-sm flex items-center">
+                                <i class="fa fa-book mr-1"></i> 继续读
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 电子书卡片2 -->
+                <div class="bg-white rounded-xl overflow-hidden shadow-card card-hover opacity-0 transform translate-y-[20px]" data-animation="true" data-delay="500">
+                    <div class="relative h-64">
+                        <img src="https://picsum.photos/id/200/400/600" alt="Python编程" class="w-full h-full object-cover">
+                        <span class="absolute top-3 left-3 resource-tag bg-blue-500 text-white">阅读中</span>
+                    </div>
+                    <div class="p-5">
+                        <div class="flex flex-wrap gap-2 mb-3">
+                            <span class="resource-tag bg-yellow-100 text-yellow-700">Python</span>
+                            <span class="resource-tag bg-gray-200 text-gray-700">编程语言</span>
+                        </div>
+                        <h3 class="font-bold text-gray-800 mb-2">Python编程：从入门到实践</h3>
+                        <p class="text-gray-600 text-sm mb-2">
+                            埃里克·马瑟斯
+                        </p>
+                        <div class="mb-3">
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-gray-600">阅读进度</span>
+                                <span class="text-gray-600">78%</span>
+                            </div>
+                            <div class="progress-bar h-1.5">
+                                <div class="progress-value" style="width: 78%"></div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs text-gray-500">上次阅读：3天前</span>
+                            <button class="btn-sysu text-sm flex items-center">
+                                <i class="fa fa-book mr-1"></i> 继续读
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 更多电子书卡片... -->
+            </div>
+        </section>
+
+        <!-- 已读完的电子书 -->
+        <section class="mb-16">
+            <h3 class="section-title opacity-0 transform translate-y-[20px]" data-animation="true" data-delay="300">已读完</h3>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                <!-- 电子书卡片1 -->
+                <div class="bg-white rounded-xl overflow-hidden shadow-card card-hover opacity-0 transform translate-y-[20px]" data-animation="true" data-delay="400">
+                    <div class="relative h-64">
+                        <img src="https://picsum.photos/id/300/400/600" alt="C程序设计" class="w-full h-full object-cover">
+                        <span class="absolute top-3 left-3 resource-tag bg-green-500 text-white">已读完</span>
+                    </div>
+                    <div class="p-5">
+                        <div class="flex flex-wrap gap-2 mb-3">
+                            <span class="resource-tag bg-gray-200 text-gray-700">C语言</span>
+                            <span class="resource-tag bg-gray-200 text-gray-700">编程基础</span>
+                        </div>
+                        <h3 class="font-bold text-gray-800 mb-2">C程序设计语言（第2版）</h3>
+                        <p class="text-gray-600 text-sm mb-2">
+                            布莱恩·W·克尼汉, 丹尼斯·M·里奇
+                        </p>
+                        <div class="mb-3">
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-gray-600">阅读进度</span>
+                                <span class="text-gray-600">100%</span>
+                            </div>
+                            <div class="progress-bar h-1.5">
+                                <div class="progress-value bg-green-500" style="width: 100%"></div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs text-gray-500">完成于：2023-03-15</span>
+                            <button class="btn-outline text-sm flex items-center">
+                                <i class="fa fa-bookmark-o mr-1"></i> 重温
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 更多电子书卡片... -->
+            </div>
+        </section>
+    </main>
+
+    <footer class="bg-white border-t border-gray-200 mt-16 py-8">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <div class="flex items-center mb-4 md:mb-0">
+                    <div class="w-8 h-8 bg-sysu-blue text-white rounded-lg flex items-center justify-center mr-2">
+                        <i class="fa fa-graduation-cap"></i>
+                    </div>
+                    <span class="text-gray-600">中山大学刷题平台 © 2023</span>
+                </div>
+                <div class="flex space-x-6">
+                    <a href="#" class="text-gray-500 hover:text-sysu-blue transition-colors">
+                        <i class="fa fa-github text-lg"></i>
+                    </a>
+                    <a href="#" class="text-gray-500 hover:text-sysu-blue transition-colors">
+                        <i class="fa fa-weixin text-lg"></i>
+                    </a>
+                    <a href="#" class="text-gray-500 hover:text-sysu-blue transition-colors">
+                        <i class="fa fa-envelope text-lg"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 页面加载动画
+        document.addEventListener('DOMContentLoaded', function() {
+            // 显示页面主体
+            setTimeout(() => {
+                document.getElementById('body').classList.add('transition-opacity', 'duration-500', 'opacity-100');
+            }, 100);
+
+            // 显示导航栏
+            setTimeout(() => {
+                document.getElementById('header').classList.add('transition-all', 'duration-500', 'translate-y-0', 'opacity-100');
+            }, 200);
+
+            // 元素动画
+            const animatedElements = document.querySelectorAll('[data-animation="true"]');
+            animatedElements.forEach(el => {
+                const delay = el.getAttribute('data-delay') || 0;
+                setTimeout(() => {
+                    el.classList.add('transition-all', 'duration-500', 'opacity-100', 'translate-y-0');
+                }, parseInt(delay) + 300);
+            });
+
+            // 移动端菜单切换
+            const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+            const mobileMenu = document.getElementById('mobile-menu');
+
+            mobileMenuBtn.addEventListener('click', () => {
+                mobileMenu.classList.toggle('hidden');
+            });
+        });
+    </script>
+</body>
+</html>
